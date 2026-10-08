@@ -1,0 +1,61 @@
+# Visual Studio / Git で扱わないもの
+# ===== OS・エディタ =====
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+*.lnk
+.idea/
+.vscode/
+*.swp
+# ===== .NET のビルド生成物 =====
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+publish/
+artifacts/
+
+# ===== Visual Studio =====
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+*.VisualState.xml
+*.DotSettings.user
+_ReSharper*/
+
+# ===== テスト・解析 =====
+[Tt]est[Rr]esult*/
+BenchmarkDotNet.Artifacts/
+*.coverage
+*.coveragexml
+coverage*.json
+
+# ===== NuGet =====
+*.nupkg
+*.snupkg
+packages/
+project.lock.json
+project.fragment.lock.json
+
+# ===== ログ・一時ファイル =====
+*.log
+*.tmp
+*.cache
+# ===== Node =====
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.npm/
+.env
+.env.local
+

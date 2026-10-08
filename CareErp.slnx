@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CareErp.App/CareErp.App.csproj" />
+    <Project Path="src/CareErp.Core/CareErp.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CareErp.Tests/CareErp.Tests.csproj" />
+  </Folder>
+</Solution>

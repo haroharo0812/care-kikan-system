@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationDefaultFont>Meiryo UI, 9pt</ApplicationDefaultFont>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyTitle>高齢者ケア事業 基幹システム</AssemblyTitle>
+    <Product>高齢者ケア事業 基幹システム</Product>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="CareErp.Core" />
+    <Using Include="CareErp.Core.Data" />
+    <Using Include="CareErp.Core.Services" />
+    <Using Include="CareErp.Core.Meta" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="app.ico" LogicalName="CareErp.App.app.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CareErp.Core\CareErp.Core.csproj" />
+  </ItemGroup>
+</Project>

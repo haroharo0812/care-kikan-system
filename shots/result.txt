@@ -1,0 +1,35 @@
+failures=0
+OK  dashboard        ダッシュボード
+OK  client           利用者  rows=41
+OK  contract         契約・重要事項説明  rows=74
+OK  careplan         ケアプラン・個別サービス計画  rows=72
+OK  monitoring       モニタリング  rows=71
+OK  record           サービス提供記録  rows=1224
+OK  life             LIFEデータ提出  rows=16
+OK  billing          月次請求・会計連携
+OK  incident         事故・ヒヤリハット・虐待疑い  rows=3
+OK  complaint        苦情  rows=1
+OK  restraint        身体的拘束等の記録  rows=1
+OK  committee        委員会の開催記録  rows=14
+OK  training         研修・訓練の実施記録  rows=27
+OK  guideline        指針・計画の整備  rows=28
+OK  shift            勤務実績  rows=1184
+OK  staffing         人員基準チェック
+OK  staff            職員  rows=47
+OK  office           事業所  rows=5
+OK  servicetype      サービス種類  rows=10
+OK  treatmentrate    処遇改善加算率  rows=82
+OK  servicecode      サービスコード(単位数表)  rows=27
+OK  carelevel        区分支給限度基準額  rows=8
+OK  areaprice        地域区分単価  rows=24
+OK  staffingrule     人員基準  rows=12
+OK  compliancerule   運営基準ルール  rows=23
+OK  retentionrule    記録保存ルール(指定権者別)  rows=6
+OK  setting          システム設定  rows=6
+OK  retention        記録の保存期限
+OK  audit            操作ログ  rows=40
+OK  law              法令・基準の根拠一覧
+OK  dialog:client
+OK  dialog:restraint
+OK  dialog:record
+OK  dialog:incident
