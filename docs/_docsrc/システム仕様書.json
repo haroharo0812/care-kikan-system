@@ -1,0 +1,4340 @@
+{
+ "system": "高齢者ケア事業 基幹システム",
+ "doc": "システム仕様書",
+ "subtitle": "介護保険事業の利用者・ケアプラン・サービス記録・月次請求・法令点検を一気通貫で扱う C# WinForms + SQL Server のデスクトップアプリ",
+ "out": "../システム仕様書.pdf",
+ "cover": [
+  [
+   "版数",
+   "第 1.0 版"
+  ],
+  [
+   "発行日",
+   "2026-10-25"
+  ],
+  [
+   "対象",
+   "高齢者ケア事業 基幹システム 1.0.0 (CareErp.App)"
+  ],
+  [
+   "動作環境",
+   "Windows 10/11 ・ .NET 10 デスクトップランタイム ・ SQL Server Express (.\\SQLEXPRESS)"
+  ]
+ ],
+ "chapters": [
+  {
+   "title": "システム概要",
+   "sections": [
+    {
+     "title": "目的と対象業務",
+     "blocks": [
+      {
+       "p": "介護保険事業(居宅・通所・施設・居住系)の運営に必要な、利用者管理・計画・記録・月次請求・法令/運営基準の点検を 1 つのデスクトップアプリで行う。サンプルデータは東京都世田谷区に 5 事業所(訪問介護・通所介護・居宅介護支援・介護老人福祉施設・認知症対応型共同生活介護)を持つ架空の法人を想定する。"
+      }
+     ]
+    },
+    {
+     "title": "利用者",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "権限",
+         "想定する利用者"
+        ],
+        "widths": [
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "管理者",
+          "システム管理者・本部"
+         ],
+         [
+          "事業所長",
+          "事業所の管理者"
+         ],
+         [
+          "職員",
+          "介護職員・介護支援専門員など記録を行う職員"
+         ],
+         [
+          "事務",
+          "請求・マスタを扱う事務職員"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "範囲と対象外",
+     "blocks": [
+      {
+       "items": [
+        [
+         "範囲",
+         "利用者・契約、計画・モニタリング・提供記録・LIFE、月次請求計算と CSV、事故・苦情・身体拘束、委員会・研修・指針、職員・勤務・人員基準、制度マスタ、法令点検、操作ログ。"
+        ],
+        [
+         "対象外",
+         "国保連への伝送(国保連伝送ソフト等で行う前提)、公費・社会福祉法人減免などを含む正式な請求明細書の作成、帳票印刷、二要素認証、他システムとの API 連携(会計・給与とは CSV で連携)。"
+        ],
+        [
+         "前提",
+         "サービス項目コードは本システム内の識別用で、国保連伝送用の正式コード表とは突合していない(RegulatoryData の注記)。単位数表・加算率は主要なものの抜粋。"
+        ]
+       ],
+       "head": "区分"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "システム構成",
+   "sections": [
+    {
+     "title": "構成図",
+     "blocks": [
+      {
+       "diagram": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 260' width='100%' font-family='Meiryo UI, sans-serif' font-size='12'>\n<defs><marker id='b' markerWidth='8' markerHeight='8' refX='7' refY='4' orient='auto'><path d='M0,0 L8,4 L0,8 z' fill='#52606d'/></marker></defs>\n<rect x='10' y='20' width='470' height='220' rx='8' fill='#f7faf9' stroke='#1b7a5a'/><text x='20' y='40' font-weight='bold'>Windows PC(CareErp.App.exe / .NET 10)</text>\n<rect x='30' y='55' width='200' height='170' rx='6' fill='#e4f2ed' stroke='#1b7a5a'/><text x='130' y='75' text-anchor='middle' font-weight='bold'>CareErp.App(WinForms)</text>\n<text x='42' y='98'>LoginForm / MainForm</text><text x='42' y='118'>EntityListView / EditDialog</text><text x='42' y='138'>DashboardView / BillingView</text><text x='42' y='158'>StaffingView / RetentionView</text><text x='42' y='178'>LawView / PasswordDialog</text><text x='42' y='198'>ScreenShots(--shots)</text>\n<rect x='255' y='55' width='205' height='170' rx='6' fill='#e4f2ed' stroke='#1b7a5a'/><text x='357' y='75' text-anchor='middle' font-weight='bold'>CareErp.Core</text>\n<text x='267' y='98'>Meta: EntityDef / Entities</text><text x='267' y='118'>EntityRepository</text><text x='267' y='138'>Services: Auth / Audit / Billing</text><text x='267' y='158'>Staffing / Compliance</text><text x='267' y='178'>Data: Db / DbInitializer</text><text x='267' y='198'>Schema.sql(埋め込み)</text>\n<rect x='540' y='55' width='200' height='90' rx='6' fill='#eef3fb' stroke='#1e5aa8'/><text x='640' y='80' text-anchor='middle' font-weight='bold'>SQL Server</text><text x='640' y='102' text-anchor='middle'>.\\SQLEXPRESS</text><text x='640' y='122' text-anchor='middle'>CareErpDb(26 テーブル)</text>\n<rect x='540' y='165' width='200' height='60' rx='6' fill='#fff8e1' stroke='#d9a400'/><text x='640' y='190' text-anchor='middle'>CSV(export フォルダー)</text><text x='640' y='210' text-anchor='middle'>→ 会計・給与システム</text>\n<line x1='230' y1='140' x2='253' y2='140' stroke='#52606d' marker-end='url(#b)'/><line x1='460' y1='100' x2='538' y2='100' stroke='#52606d' marker-end='url(#b)'/><text x='470' y='92' font-size='10'>ADO.NET</text>\n<line x1='460' y1='195' x2='538' y2='195' stroke='#52606d' marker-end='url(#b)'/>\n</svg>",
+       "cap": "システム構成",
+       "desc": "画面層(CareErp.App)が業務・データ層(CareErp.Core)を呼び、Microsoft.Data.SqlClient で SQL Server に接続する。外部システムとは CSV ファイルで連携する。"
+      }
+     ]
+    },
+    {
+     "title": "技術スタック",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "採用技術・版"
+        ],
+        "widths": [
+         "40mm",
+         ""
+        ],
+        "rows": [
+         [
+          "言語・実行環境",
+          "C#、.NET 10(net10.0-windows)、ImplicitUsings / Nullable 有効"
+         ],
+         [
+          "画面",
+          "Windows フォーム(UseWindowsForms)、既定フォント Meiryo UI 9pt、PerMonitorV2"
+         ],
+         [
+          "データアクセス",
+          "Microsoft.Data.SqlClient 7.0.2(ADO.NET の薄いラッパー Db クラス。ORM は使わない)"
+         ],
+         [
+          "依存の上書き",
+          "System.Security.Cryptography.Pkcs 10.0.13(推移的依存の脆弱性対策)"
+         ],
+         [
+          "データベース",
+          "SQL Server(Express)。スキーマは Schema.sql を埋め込みリソースとして起動時に実行"
+         ],
+         [
+          "テスト",
+          "xUnit 2.9.3、Microsoft.NET.Test.Sdk 17.14.1、xunit.runner.visualstudio 3.1.4"
+         ],
+         [
+          "アプリ版数",
+          "1.0.0(CareErp.App.csproj の Version)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ソリューション・フォルダー構成",
+     "blocks": [
+      {
+       "code": "care-kikan-system/\n├─ CareErp.slnx                 ソリューション\n├─ README.md\n├─ src/\n│  ├─ CareErp.Core/             ドメイン・データアクセス(クラスライブラリ)\n│  │  ├─ Data/                  AppSettings, Db, DbInitializer, RegulatoryData, SampleData, Schema.sql\n│  │  ├─ Meta/                  EntityDef(項目定義), Entities(25 画面の定義), EntityRepository\n│  │  └─ Services/              Auth, Audit, Billing(Calculator/Service), Staffing(Calculator/Service),\n│  │                            Compliance, TreatmentRates, Validators, PasswordHasher, Session\n│  └─ CareErp.App/              WinForms 画面(WinExe)\n│     ├─ Program.cs, AppServices.cs, Ui.cs, ScreenShots.cs, app.ico\n│     └─ Forms/                 LoginForm(+PasswordDialog), MainForm, EntityListView, EditDialog, Views\n├─ tests/CareErp.Tests/         CalculatorTests, DatabaseTests\n├─ shots/                       画面キャプチャ(2026-10-05 撮影)\n└─ publish/                     Release 発行物(リポジトリには含めない)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "機能仕様",
+   "sections": [
+    {
+     "title": "機能一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ID",
+         "機能",
+         "実装",
+         "入力",
+         "処理",
+         "出力"
+        ],
+        "widths": [
+         "12mm",
+         "24mm",
+         "38mm",
+         "24mm",
+         "",
+         "28mm"
+        ],
+        "rows": [
+         [
+          "F-01",
+          "ログイン認証",
+          "LoginForm / AuthService.Login",
+          "ログイン ID・パスワード",
+          "PBKDF2 照合、失敗回数の加算、5 回で 15 分ロック、退職者拒否、セッション設定",
+          "成功でメイン画面。操作ログ"
+         ],
+         [
+          "F-02",
+          "パスワード変更・設定",
+          "PasswordDialog / AuthService",
+          "現在・新パスワード",
+          "ポリシー検査(8 文字以上・英字と数字)、ハッシュ保存、ロック解除",
+          "操作ログ「パスワード設定」"
+         ],
+         [
+          "F-03",
+          "法令点検",
+          "DashboardView / ComplianceService.Check",
+          "今日の日付・設定値",
+          "13 分野の期限・義務を判定し区分・期限順に並べる",
+          "一覧・タイル・CSV"
+         ],
+         [
+          "F-04",
+          "汎用一覧",
+          "EntityListView / EntityRepository.List",
+          "EntityDef.ListSql",
+          "一覧取得、被保険者番号の伏字、絞り込み、個人情報画面は閲覧ログ",
+          "一覧・CSV"
+         ],
+         [
+          "F-05",
+          "汎用登録・更新",
+          "EditDialog / EntityRepository.Save",
+          "入力値",
+          "BeforeSave で補完 → 必須・桁数・選択肢 → 業務ルール(Errors/Warnings)→ トランザクションで INSERT/UPDATE",
+          "保存・操作ログ(先頭 3 項目の要約)"
+         ],
+         [
+          "F-06",
+          "削除",
+          "EntityListView / EntityRepository.Delete",
+          "選択行",
+          "確認後 DELETE。参照制約違反(547)は理由を表示",
+          "操作ログ"
+         ],
+         [
+          "F-07",
+          "請求計算",
+          "BillingView / BillingService.Calculate",
+          "提供月",
+          "実績を集計し BillingCalculator で計算、計算済の行を置き換え(確定・請求済は保護)",
+          "T_Billing・操作ログ「計算」"
+         ],
+         [
+          "F-08",
+          "請求状態変更",
+          "BillingService.SetStatus",
+          "提供月・遷移元/先",
+          "計算済→確定、確定→計算済、確定→請求済",
+          "件数のお知らせ・操作ログ"
+         ],
+         [
+          "F-09",
+          "会計連携・明細 CSV",
+          "BillingService.List / AccountingSummary",
+          "提供月",
+          "明細・事業所別集計",
+          "CSV"
+         ],
+         [
+          "F-10",
+          "人員基準判定",
+          "StaffingView / StaffingService.Check",
+          "対象月",
+          "勤務実績から常勤換算・員数を算出し規則と比較",
+          "一覧"
+         ],
+         [
+          "F-11",
+          "給与連携 CSV",
+          "StaffingService.PayrollExport",
+          "対象月",
+          "職員別の勤務日数・時間",
+          "CSV"
+         ],
+         [
+          "F-12",
+          "保存期限判定",
+          "RetentionView / ComplianceService.RetentionExpired",
+          "今日の日付",
+          "指定権者別ルール(無ければ (既定))で保存期限を計算",
+          "一覧・CSV"
+         ],
+         [
+          "F-13",
+          "法令根拠の参照",
+          "LawView",
+          "―",
+          "22 項目を表示、ダブルクリックで出典 URL を開く",
+          "既定ブラウザー"
+         ],
+         [
+          "F-14",
+          "DB 初期化",
+          "DbInitializer.EnsureDatabase",
+          "接続文字列",
+          "DB 作成、AUTO_CLOSE OFF、スキーマ実行、制度マスタ投入(既存は上書きしない)、サンプル投入(事業所 0 件時)、初期管理者作成",
+          "CareErpDb"
+         ],
+         [
+          "F-15",
+          "操作ログ",
+          "AuditService.Write",
+          "操作・対象・キー・内容",
+          "T_AuditLog に追記(失敗しても業務は止めない)",
+          "T_AuditLog"
+         ],
+         [
+          "F-16",
+          "画面撮影",
+          "ScreenShots.Run(--shots)",
+          "出力フォルダー",
+          "admin でログインし全画面と代表ダイアログを画面外に表示して PNG 保存、請求計算も実行",
+          "PNG・result.txt"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "汎用一覧・入力の仕組み",
+     "blocks": [
+      {
+       "p": "業務データ 25 種は EntityDef(Entities.cs)にメタデータとして定義し、一覧(EntityListView)と入力(EditDialog)を共通部品で組み立てる。EntityDef は Key・Title・Table・KeyColumn・ListSql・Fields・Group・Description・Sensitive・AllowInsert/Update/Delete・EditRole・Validate・BeforeSave を持つ。"
+      },
+      {
+       "p": "FieldDef は Column・Label・Kind(Text/Memo/Int/Decimal/Date/DateTime/Time/Bool/Choice/Lookup)・Required・MaxLength・Choices・LookupSql・Default・Hint・KeyOnInsertOnly・ReadOnly を持ち、Kind ごとにテキストボックス・日付選択・チェックボックス・コンボボックスを生成する。"
+      },
+      {
+       "p": "SQL の列名は定義(コード)側の固定値だけを使い、利用者の入力値はすべてパラメーターで渡す。"
+      }
+     ]
+    },
+    {
+     "title": "業務ごとの入力チェック",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面",
+         "エラー(保存不可)",
+         "警告(確認のうえ保存)"
+        ],
+        "widths": [
+         "34mm",
+         "",
+         "60mm"
+        ],
+        "rows": [
+         [
+          "事業所",
+          "事業所番号は数字10桁です。 / 地域区分は1〜8で入力してください。 / 指定有効期限は指定日より後にしてください。",
+          "―"
+         ],
+         [
+          "職員",
+          "退職日が入職日より前です。",
+          "介護支援専門員証の有効期限(5年)を登録すると期限管理できます。 / 医療・福祉の資格を持たない介護職員は認知症介護基礎研修の受講が必要です。"
+         ],
+         [
+          "利用者",
+          "保険者番号は数字6桁です。 / 被保険者番号は数字10桁です。 / 利用者負担割合は1〜3割です。 / 認定有効期間の終了が開始より前です。 / 認定有効期間は最長48か月です(更新認定の上限)。 / 40歳未満は介護保険の被保険者ではありません。 / 状態が終了の場合は利用終了日を入力してください。",
+          "第2号被保険者(40〜64歳)です。特定疾病による認定であることを確認してください。"
+         ],
+         [
+          "契約・重要事項説明",
+          "重要事項の説明は契約(サービス提供開始)より前に行う必要があります。",
+          "サービス担当者会議等で個人情報を用いるには、利用者(家族の情報は家族)の文書による同意が必要です。"
+         ],
+         [
+          "ケアプラン・個別サービス計画",
+          "計画期間の終了が開始より前です。 / 確定にするには説明日・同意日・交付日をすべて入力してください(計画の説明・同意・交付は運営基準上の義務)。 / 同意日が説明日より前です。",
+          "居宅サービス計画の原案はサービス担当者会議で専門的意見を聴取するのが原則です。"
+         ],
+         [
+          "モニタリング",
+          "未来日のモニタリングは記録できません。 / テレビ電話によるモニタリングは、前月に居宅訪問している場合に限ります(少なくとも2月に1回は居宅訪問)。",
+          "テレビ電話の利用には、利用者の同意とサービス担当者会議での主治医等の合意が必要です。"
+         ],
+         [
+          "サービス提供記録",
+          "終了時刻は開始時刻より後にしてください。 / 回数は1以上です。 / 未来日の実績は登録できません(予定は計画で管理)。 / サービスコードの種類が事業所のサービス種類と一致しません。 / 提供日が認定有効期間(…〜…)外です。保険給付の対象になりません。 / このサービスコードは…用です(利用者は…)。 / 利用終了した利用者です。 / 月単位のサービスコードは同じ月に1回しか算定できません。",
+          "―"
+         ],
+         [
+          "事故・ヒヤリハット・虐待疑い",
+          "市町村報告の対象は、最終報告日を入力してから完了にしてください。 / 再発防止策を入力してから完了にしてください。 / 第一報が発生日より前です。",
+          "事故発生時は家族へ速やかに連絡し、その日時を記録してください。"
+         ],
+         [
+          "苦情",
+          "解決日を入れる場合は対応内容を記録してください。",
+          "―"
+         ],
+         [
+          "身体的拘束等の記録",
+          "三要件(切迫性・非代替性・一時性)をすべて満たさない身体的拘束等は行えません。 / 解除予定は開始より後にしてください。 / 解除日時が開始より前です。",
+          "本人・家族への説明(できる限り詳細に)を行い、説明日を記録してください。"
+         ],
+         [
+          "委員会の開催記録",
+          "―",
+          "委員会の結果は従業者に周知徹底する必要があります。周知日を記録してください。"
+         ],
+         [
+          "研修・訓練の実施記録",
+          "―",
+          "訓練(シミュレーション)の義務があるのは感染症とBCP(業務継続)です。"
+         ],
+         [
+          "勤務実績",
+          "勤務時間は0より大きく24以下で入力してください。",
+          "―"
+         ],
+         [
+          "LIFEデータ提出",
+          "提出日が評価日より前です。",
+          "―"
+         ],
+         [
+          "サービス種類",
+          "人件費割合は70・55・45のいずれかです。",
+          "―"
+         ],
+         [
+          "処遇改善加算率",
+          "適用開始月は yyyyMM 形式です。 / 加算率は0以上1未満の小数で入力してください(24.5% → 0.245)。",
+          "―"
+         ],
+         [
+          "記録保存ルール(指定権者別)",
+          "省令の最低基準(2年)を下回る年数は設定できません。",
+          "―"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "このほか全画面共通で、必須・最大文字数・選択肢外の値をエラーにする。事業所(指定有効期限が空欄なら指定日から 6 年−1 日)、利用者(負担割合証期限が空欄なら次の 7/31)、事故(治療あり以上・虐待疑いは市町村報告対象)は保存前に値を補完する。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "画面仕様",
+   "sections": [
+    {
+     "title": "画面一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面 ID",
+         "画面名",
+         "クラス / 定義",
+         "対象・役割"
+        ],
+        "widths": [
+         "16mm",
+         "44mm",
+         "64mm",
+         ""
+        ],
+        "rows": [
+         [
+          "SC-00",
+          "ログイン",
+          "Forms/LoginForm.cs: LoginForm",
+          "認証"
+         ],
+         [
+          "SC-01",
+          "ダッシュボード",
+          "Forms/Views.cs: DashboardView",
+          "法令点検"
+         ],
+         [
+          "SC-02",
+          "利用者",
+          "Forms/EntityListView.cs + Entities.Client",
+          "T_Client"
+         ],
+         [
+          "SC-03",
+          "契約・重要事項説明",
+          "Forms/EntityListView.cs + Entities.Contract",
+          "T_Contract"
+         ],
+         [
+          "SC-04",
+          "ケアプラン・個別サービス計画",
+          "Forms/EntityListView.cs + Entities.CarePlan",
+          "T_CarePlan"
+         ],
+         [
+          "SC-05",
+          "モニタリング",
+          "Forms/EntityListView.cs + Entities.Monitoring",
+          "T_Monitoring"
+         ],
+         [
+          "SC-06",
+          "サービス提供記録",
+          "Forms/EntityListView.cs + Entities.ServiceRecord",
+          "T_ServiceRecord"
+         ],
+         [
+          "SC-07",
+          "LIFEデータ提出",
+          "Forms/EntityListView.cs + Entities.Life",
+          "T_LifeSubmission"
+         ],
+         [
+          "SC-08",
+          "月次請求・会計連携",
+          "Forms/Views.cs: BillingView",
+          "提供月の実績から請求額を計算・確定し CSV を出す"
+         ],
+         [
+          "SC-09",
+          "事故・ヒヤリハット・虐待疑い",
+          "Forms/EntityListView.cs + Entities.Incident",
+          "T_Incident"
+         ],
+         [
+          "SC-10",
+          "苦情",
+          "Forms/EntityListView.cs + Entities.Complaint",
+          "T_Complaint"
+         ],
+         [
+          "SC-11",
+          "身体的拘束等の記録",
+          "Forms/EntityListView.cs + Entities.Restraint",
+          "T_Restraint"
+         ],
+         [
+          "SC-12",
+          "委員会の開催記録",
+          "Forms/EntityListView.cs + Entities.Committee",
+          "T_Committee"
+         ],
+         [
+          "SC-13",
+          "研修・訓練の実施記録",
+          "Forms/EntityListView.cs + Entities.Training",
+          "T_Training"
+         ],
+         [
+          "SC-14",
+          "指針・計画の整備",
+          "Forms/EntityListView.cs + Entities.Guideline",
+          "T_Guideline"
+         ],
+         [
+          "SC-15",
+          "勤務実績",
+          "Forms/EntityListView.cs + Entities.Shift",
+          "T_Shift"
+         ],
+         [
+          "SC-16",
+          "人員基準チェック",
+          "Forms/Views.cs: StaffingView",
+          "勤務実績から常勤換算し基準と照合"
+         ],
+         [
+          "SC-17",
+          "職員",
+          "Forms/EntityListView.cs + Entities.Staff",
+          "M_Staff"
+         ],
+         [
+          "SC-18",
+          "事業所",
+          "Forms/EntityListView.cs + Entities.Office",
+          "M_Office"
+         ],
+         [
+          "SC-19",
+          "記録の保存期限",
+          "Forms/Views.cs: RetentionView",
+          "保存期間を過ぎた契約の一覧"
+         ],
+         [
+          "SC-20",
+          "操作ログ",
+          "Forms/EntityListView.cs + Entities.AuditLog",
+          "T_AuditLog"
+         ],
+         [
+          "SC-21",
+          "法令・基準の根拠一覧",
+          "Forms/Views.cs: LawView",
+          "判定・計算が前提とする法令等22項目"
+         ],
+         [
+          "SC-22",
+          "サービス種類",
+          "Forms/EntityListView.cs + Entities.ServiceType",
+          "M_ServiceType"
+         ],
+         [
+          "SC-23",
+          "処遇改善加算率",
+          "Forms/EntityListView.cs + Entities.TreatmentRate",
+          "M_TreatmentRate"
+         ],
+         [
+          "SC-24",
+          "サービスコード(単位数表)",
+          "Forms/EntityListView.cs + Entities.ServiceCode",
+          "M_ServiceCode"
+         ],
+         [
+          "SC-25",
+          "区分支給限度基準額",
+          "Forms/EntityListView.cs + Entities.CareLevel",
+          "M_CareLevel"
+         ],
+         [
+          "SC-26",
+          "地域区分単価",
+          "Forms/EntityListView.cs + Entities.AreaPrice",
+          "M_AreaUnitPrice"
+         ],
+         [
+          "SC-27",
+          "人員基準",
+          "Forms/EntityListView.cs + Entities.StaffingRule",
+          "M_StaffingRule"
+         ],
+         [
+          "SC-28",
+          "運営基準ルール",
+          "Forms/EntityListView.cs + Entities.ComplianceRule",
+          "M_ComplianceRule"
+         ],
+         [
+          "SC-29",
+          "記録保存ルール(指定権者別)",
+          "Forms/EntityListView.cs + Entities.RetentionRule",
+          "M_RetentionRule"
+         ],
+         [
+          "SC-30",
+          "システム設定",
+          "Forms/EntityListView.cs + Entities.Setting",
+          "M_Setting"
+         ],
+         [
+          "DL-01",
+          "入力ダイアログ",
+          "Forms/EditDialog.cs: EditDialog",
+          "EntityDef の Fields から生成"
+         ],
+         [
+          "DL-02",
+          "パスワード設定",
+          "Forms/LoginForm.cs: PasswordDialog",
+          "requireCurrent で現在パスワード欄の有無を切替"
+         ],
+         [
+          "―",
+          "メイン画面",
+          "Forms/MainForm.cs: MainForm",
+          "メニュー・ツリー・状態表示・画面キャッシュ"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "画面遷移とメニュー構成",
+     "blocks": [
+      {
+       "p": "Program.Main はログイン画面をモーダルで表示し、成功するとメイン画面を Application.Run で表示する。メイン画面の DialogResult が Retry(ログアウト)ならログを記録してログイン画面に戻る。メイン画面の左ツリーは MainForm の _screens 一覧(キー・分類・表示名・生成関数)から作り、操作ログは管理者の場合だけ追加する。業務画面は初回表示時に生成してキャッシュし、再表示時に一覧・ダッシュボードを再読込する。"
+      }
+     ]
+    },
+    {
+     "title": "入力項目の検証規則",
+     "blocks": [
+      {
+       "ul": [
+        "必須: 値が null または空白のみならエラー「「項目」は必須です。」",
+        "桁数: MaxLength を超えるとエラー。テキストボックスにも MaxLength を設定する。",
+        "整数・数値: 変換できないとエラー「整数で入力してください」「数値で入力してください」(桁区切りのカンマは除去)。",
+        "選択肢: Choices に無い値はエラー。",
+        "番号形式: 事業所番号・被保険者番号は数字 10 桁、保険者番号は数字 6 桁(検証番号の算式は確認できなかったため桁数のみ)。",
+        "業務ルール: 4.3 節の表のとおり。警告はメッセージボックスで確認する(撮影モードでは確認を省略)。",
+        "一意制約違反(SQL エラー 2627 / 2601)は「同じコード・番号のデータが既に登録されています。」"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "データ仕様",
+   "sections": [
+    {
+     "title": "テーブル一覧",
+     "blocks": [
+      {
+       "p": "DB は CareErpDb(既定)。スキーマは Schema.sql(埋め込みリソース)で、すべて「無ければ作る」(IF OBJECT_ID … IS NULL)で書かれており、起動のたびに実行しても壊れない。列の追加は既存テーブルには反映されない。"
+      },
+      {
+       "table": {
+        "head": [
+         "No",
+         "テーブル",
+         "名称",
+         "列数",
+         "説明"
+        ],
+        "widths": [
+         "10mm",
+         "36mm",
+         "46mm",
+         "12mm",
+         ""
+        ],
+        "rows": [
+         [
+          1,
+          "M_Setting",
+          "システム設定",
+          3,
+          ""
+         ],
+         [
+          2,
+          "M_ServiceType",
+          "サービス種類",
+          7,
+          "介護サービス種類(サービス種類コード2桁)"
+         ],
+         [
+          3,
+          "M_TreatmentRate",
+          "処遇改善加算率",
+          5,
+          "介護職員等処遇改善加算の加算率(適用開始月ごとの履歴)"
+         ],
+         [
+          4,
+          "M_RetentionRule",
+          "記録保存ルール",
+          4,
+          "指定権者ごとの記録保存ルール(基準条例で年数・起算日が異なる)"
+         ],
+         [
+          5,
+          "M_AreaUnitPrice",
+          "地域区分単価",
+          4,
+          "地域区分別 1単位の単価"
+         ],
+         [
+          6,
+          "M_CareLevel",
+          "要介護状態区分・区分支給限度基準額",
+          3,
+          "区分支給限度基準額(単位/月)"
+         ],
+         [
+          7,
+          "M_ServiceCode",
+          "サービスコード(単位数表)",
+          8,
+          "介護給付費単位数表(サービスコード)"
+         ],
+         [
+          8,
+          "M_Office",
+          "事業所",
+          15,
+          "事業所"
+         ],
+         [
+          9,
+          "M_StaffingRule",
+          "人員基準",
+          7,
+          "人員基準(常勤換算の最低ライン)"
+         ],
+         [
+          10,
+          "M_ComplianceRule",
+          "運営基準ルール",
+          7,
+          "運営基準上の定期実施義務(委員会・研修・訓練・指針見直し)"
+         ],
+         [
+          11,
+          "M_Staff",
+          "職員",
+          18,
+          "職員"
+         ],
+         [
+          12,
+          "T_Client",
+          "利用者",
+          22,
+          ""
+         ],
+         [
+          13,
+          "T_Contract",
+          "契約・重要事項説明",
+          10,
+          "契約・重要事項説明・個人情報利用同意"
+         ],
+         [
+          14,
+          "T_CarePlan",
+          "ケアプラン・個別サービス計画",
+          17,
+          ""
+         ],
+         [
+          15,
+          "T_Monitoring",
+          "モニタリング",
+          10,
+          ""
+         ],
+         [
+          16,
+          "T_ServiceRecord",
+          "サービス提供記録",
+          15,
+          "サービス提供記録(実績)。請求計算の元データ"
+         ],
+         [
+          17,
+          "T_Billing",
+          "月次請求結果",
+          15,
+          "月次の請求計算結果(事業所×利用者)"
+         ],
+         [
+          18,
+          "T_Incident",
+          "事故・ヒヤリハット・虐待疑い",
+          18,
+          "事故・ヒヤリハット・虐待疑い"
+         ],
+         [
+          19,
+          "T_Complaint",
+          "苦情",
+          9,
+          ""
+         ],
+         [
+          20,
+          "T_Restraint",
+          "身体的拘束等の記録",
+          15,
+          "身体的拘束等の記録(三要件と説明)"
+         ],
+         [
+          21,
+          "T_Committee",
+          "委員会の開催記録",
+          8,
+          "委員会の開催記録"
+         ],
+         [
+          22,
+          "T_Training",
+          "研修・訓練の実施記録",
+          8,
+          "研修・訓練の実施記録"
+         ],
+         [
+          23,
+          "T_Guideline",
+          "指針・計画の整備",
+          7,
+          "指針・計画の整備状況"
+         ],
+         [
+          24,
+          "T_Shift",
+          "勤務実績",
+          6,
+          "勤務実績(常勤換算の計算元)"
+         ],
+         [
+          25,
+          "T_LifeSubmission",
+          "LIFEデータ提出",
+          6,
+          "LIFE(科学的介護情報システム)へのデータ提出"
+         ],
+         [
+          26,
+          "T_AuditLog",
+          "操作ログ",
+          8,
+          ""
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "M_Setting(システム設定)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "SettingKey",
+          "NVARCHAR(50)",
+          "不可",
+          "PK",
+          "キー"
+         ],
+         [
+          "SettingValue",
+          "NVARCHAR(400)",
+          "不可",
+          "",
+          "値"
+         ],
+         [
+          "Description",
+          "NVARCHAR(400)",
+          "可",
+          "",
+          "説明"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "M_ServiceType(サービス種類)",
+     "blocks": [
+      {
+       "p": "介護サービス種類(サービス種類コード2桁)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "ServiceTypeCode",
+          "CHAR(2)",
+          "不可",
+          "PK",
+          "サービス種類コード"
+         ],
+         [
+          "Name",
+          "NVARCHAR(50)",
+          "不可",
+          "",
+          "名称"
+         ],
+         [
+          "Category",
+          "NVARCHAR(10)",
+          "不可",
+          "",
+          "区分。居宅 / 施設 / 居住系 / 支援"
+         ],
+         [
+          "LaborRatio",
+          "INT",
+          "不可",
+          "",
+          "人件費割合(70/55/45)。地域区分の人件費割合 70/55/45"
+         ],
+         [
+          "LimitApplies",
+          "BIT",
+          "不可",
+          "",
+          "区分支給限度基準額の対象か"
+         ],
+         [
+          "CopayApplies",
+          "BIT",
+          "不可",
+          "",
+          "利用者負担あり。利用者負担があるか(居宅介護支援は10割給付)"
+         ],
+         [
+          "ComplianceGroup",
+          "NVARCHAR(4)",
+          "不可",
+          "",
+          "運営基準の頻度区分。委員会・研修頻度の区分 施設 / 居宅"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "M_TreatmentRate(処遇改善加算率)",
+     "blocks": [
+      {
+       "p": "介護職員等処遇改善加算の加算率(適用開始月ごとの履歴)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "TreatmentRateId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "ServiceTypeCode",
+          "CHAR(2)",
+          "不可",
+          "FK→M_ServiceType",
+          "サービス種類"
+         ],
+         [
+          "Grade",
+          "NVARCHAR(4)",
+          "不可",
+          "",
+          "区分。Ⅰ/Ⅱ/Ⅲ/Ⅳ(〜R8.5)、Ⅰイ/Ⅰロ/Ⅱイ/Ⅱロ/Ⅲ/Ⅳ(R8.6〜)、一律"
+         ],
+         [
+          "EffectiveFrom",
+          "CHAR(6)",
+          "不可",
+          "",
+          "適用開始月(yyyyMM)。適用開始のサービス提供月 yyyyMM"
+         ],
+         [
+          "Rate",
+          "DECIMAL(5,3)",
+          "不可",
+          "",
+          "加算率(例 0.245)"
+         ],
+         [
+          "(制約)",
+          "",
+          "",
+          "",
+          "UQ_M_TreatmentRate UNIQUE (ServiceTypeCode, Grade, EffectiveFrom)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "M_RetentionRule(記録保存ルール)",
+     "blocks": [
+      {
+       "p": "指定権者ごとの記録保存ルール(基準条例で年数・起算日が異なる)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "Municipality",
+          "NVARCHAR(50)",
+          "不可",
+          "PK",
+          "指定権者名(事業所マスタの指定権者と一致させる)。'(既定)' は該当なしの場合"
+         ],
+         [
+          "Years",
+          "INT",
+          "不可",
+          "",
+          "保存年数"
+         ],
+         [
+          "StartBasis",
+          "NVARCHAR(20)",
+          "不可",
+          "",
+          "起算日。完結の日 / 契約終了日 / サービス提供日"
+         ],
+         [
+          "Basis",
+          "NVARCHAR(400)",
+          "不可",
+          "",
+          "根拠"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "M_AreaUnitPrice(地域区分単価)",
+     "blocks": [
+      {
+       "p": "地域区分別 1単位の単価"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "AreaPriceId",
+          "INT IDENTITY",
+          "不可",
+          "一意",
+          ""
+         ],
+         [
+          "AreaGrade",
+          "INT",
+          "不可",
+          "",
+          "級地。1〜7=1級地〜7級地, 8=その他"
+         ],
+         [
+          "LaborRatio",
+          "INT",
+          "不可",
+          "",
+          "人件費割合"
+         ],
+         [
+          "UnitPrice",
+          "DECIMAL(6,2)",
+          "不可",
+          "",
+          "単価(円)"
+         ],
+         [
+          "(制約)",
+          "",
+          "",
+          "",
+          "PK_M_AreaUnitPrice PRIMARY KEY (AreaGrade, LaborRatio)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "M_CareLevel(要介護状態区分・区分支給限度基準額)",
+     "blocks": [
+      {
+       "p": "区分支給限度基準額(単位/月)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "CareLevel",
+          "NVARCHAR(10)",
+          "不可",
+          "PK",
+          "要介護状態区分。要支援1 … 要介護5, 事業対象者"
+         ],
+         [
+          "SortNo",
+          "INT",
+          "不可",
+          "",
+          "並び順"
+         ],
+         [
+          "LimitUnits",
+          "INT",
+          "不可",
+          "",
+          "支給限度単位数"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "M_ServiceCode(サービスコード(単位数表))",
+     "blocks": [
+      {
+       "p": "介護給付費単位数表(サービスコード)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "ServiceCodeId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "ServiceTypeCode",
+          "CHAR(2)",
+          "不可",
+          "FK→M_ServiceType",
+          "サービス種類"
+         ],
+         [
+          "ItemCode",
+          "CHAR(4)",
+          "不可",
+          "",
+          "サービス項目コード(4桁)"
+         ],
+         [
+          "Name",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "名称"
+         ],
+         [
+          "Units",
+          "INT",
+          "不可",
+          "",
+          "単位数"
+         ],
+         [
+          "UnitBasis",
+          "NVARCHAR(4)",
+          "不可",
+          "",
+          "算定単位。回 / 日 / 月"
+         ],
+         [
+          "CareLevel",
+          "NVARCHAR(10)",
+          "可",
+          "",
+          "要介護度ごとに単位が違うもの"
+         ],
+         [
+          "IsActive",
+          "BIT",
+          "不可",
+          "既定 1",
+          "有効"
+         ],
+         [
+          "(制約)",
+          "",
+          "",
+          "",
+          "UQ_M_ServiceCode UNIQUE (ServiceTypeCode, ItemCode)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "M_Office(事業所)",
+     "blocks": [
+      {
+       "p": "事業所"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "OfficeId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "OfficeNo",
+          "CHAR(10)",
+          "不可",
+          "一意",
+          "事業所番号(10桁)。介護保険事業所番号"
+         ],
+         [
+          "Name",
+          "NVARCHAR(100)",
+          "不可",
+          "",
+          "事業所名"
+         ],
+         [
+          "ServiceTypeCode",
+          "CHAR(2)",
+          "不可",
+          "FK→M_ServiceType",
+          "サービス種類"
+         ],
+         [
+          "Municipality",
+          "NVARCHAR(50)",
+          "不可",
+          "",
+          "指定権者/所在市町村"
+         ],
+         [
+          "AreaGrade",
+          "INT",
+          "不可",
+          "既定 8",
+          "地域区分(1〜7級地, 8=その他)"
+         ],
+         [
+          "TreatmentGrade",
+          "NVARCHAR(4)",
+          "不可",
+          "既定 'なし'",
+          "処遇改善加算の届出区分"
+         ],
+         [
+          "Capacity",
+          "INT",
+          "可",
+          "",
+          "定員"
+         ],
+         [
+          "DesignationDate",
+          "DATE",
+          "不可",
+          "",
+          "指定(更新)年月日"
+         ],
+         [
+          "DesignationExpiry",
+          "DATE",
+          "不可",
+          "",
+          "指定有効期限。指定の有効期間(6年)"
+         ],
+         [
+          "FullTimeHours",
+          "DECIMAL(5,2)",
+          "不可",
+          "既定 40",
+          "常勤の週所定労働時間"
+         ],
+         [
+          "Address",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "所在地"
+         ],
+         [
+          "Phone",
+          "NVARCHAR(20)",
+          "可",
+          "",
+          "電話番号"
+         ],
+         [
+          "ManagerName",
+          "NVARCHAR(50)",
+          "可",
+          "",
+          "管理者名"
+         ],
+         [
+          "IsActive",
+          "BIT",
+          "不可",
+          "既定 1",
+          "稼働中"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "M_StaffingRule(人員基準)",
+     "blocks": [
+      {
+       "p": "人員基準(常勤換算の最低ライン)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "RuleId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "ServiceTypeCode",
+          "CHAR(2)",
+          "不可",
+          "FK→M_ServiceType",
+          "サービス種類"
+         ],
+         [
+          "JobRole",
+          "NVARCHAR(30)",
+          "不可",
+          "",
+          "職種(複数職種の合算は「介護職員+看護職員」のように + でつなぐ)"
+         ],
+         [
+          "MinFte",
+          "DECIMAL(6,2)",
+          "不可",
+          "",
+          "最低人数。固定の最低人数(常勤換算)"
+         ],
+         [
+          "ClientsPerStaff",
+          "DECIMAL(6,2)",
+          "可",
+          "",
+          "利用者◯人に1人(ある場合は MinFte と大きい方)"
+         ],
+         [
+          "Method",
+          "NVARCHAR(10)",
+          "不可",
+          "既定 '常勤換算'",
+          "判定方法。常勤換算 / 員数(当月に従事した実人数)"
+         ],
+         [
+          "Basis",
+          "NVARCHAR(400)",
+          "不可",
+          "",
+          "根拠"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "M_ComplianceRule(運営基準ルール)",
+     "blocks": [
+      {
+       "p": "運営基準上の定期実施義務(委員会・研修・訓練・指針見直し)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "RuleCode",
+          "NVARCHAR(30)",
+          "不可",
+          "PK",
+          "ルールコード"
+         ],
+         [
+          "Kind",
+          "NVARCHAR(10)",
+          "不可",
+          "",
+          "種別。委員会 / 研修 / 訓練 / 指針"
+         ],
+         [
+          "Subject",
+          "NVARCHAR(50)",
+          "不可",
+          "",
+          "テーマ。実績テーブルの種別と一致させる"
+         ],
+         [
+          "Category",
+          "NVARCHAR(10)",
+          "不可",
+          "",
+          "対象。施設 / 居宅 / 全て"
+         ],
+         [
+          "IntervalMonths",
+          "INT",
+          "不可",
+          "",
+          "間隔(月)。この月数以内に1回以上"
+         ],
+         [
+          "Penalty",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "未実施時の減算等"
+         ],
+         [
+          "Basis",
+          "NVARCHAR(400)",
+          "不可",
+          "",
+          "根拠"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "M_Staff(職員)",
+     "blocks": [
+      {
+       "p": "職員"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "StaffId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "StaffCode",
+          "NVARCHAR(10)",
+          "不可",
+          "一意",
+          "職員コード"
+         ],
+         [
+          "Name",
+          "NVARCHAR(50)",
+          "不可",
+          "",
+          "氏名"
+         ],
+         [
+          "Kana",
+          "NVARCHAR(50)",
+          "可",
+          "",
+          "フリガナ"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "所属事業所"
+         ],
+         [
+          "JobRole",
+          "NVARCHAR(30)",
+          "不可",
+          "",
+          "職種。管理者 / サービス提供責任者 / 介護職員 / 看護職員 / 生活相談員 / 介護支援専門員 / 機能訓練指導員 / 計画作成担当者 / 事務員"
+         ],
+         [
+          "EmploymentType",
+          "NVARCHAR(10)",
+          "不可",
+          "",
+          "勤務形態。常勤専従 / 常勤兼務 / 非常勤"
+         ],
+         [
+          "Qualification",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "資格。介護福祉士, 実務者研修 等"
+         ],
+         [
+          "DementiaBasicTraining",
+          "BIT",
+          "不可",
+          "既定 0",
+          "認知症介護基礎研修 修了。認知症介護基礎研修(無資格者は受講義務)"
+         ],
+         [
+          "CareManagerNo",
+          "NVARCHAR(10)",
+          "可",
+          "",
+          "介護支援専門員 登録番号。介護支援専門員登録番号"
+         ],
+         [
+          "CareManagerExpiry",
+          "DATE",
+          "可",
+          "",
+          "介護支援専門員証 有効期限。介護支援専門員証の有効期間満了日(5年)"
+         ],
+         [
+          "HireDate",
+          "DATE",
+          "不可",
+          "",
+          "入職日"
+         ],
+         [
+          "RetireDate",
+          "DATE",
+          "可",
+          "",
+          "退職日"
+         ],
+         [
+          "LoginId",
+          "NVARCHAR(30)",
+          "可",
+          "",
+          "ログインID"
+         ],
+         [
+          "PasswordHash",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          ""
+         ],
+         [
+          "AppRole",
+          "NVARCHAR(10)",
+          "不可",
+          "既定 '職員'",
+          "システム権限。管理者 / 事業所長 / 職員 / 事務"
+         ],
+         [
+          "FailedLogins",
+          "INT",
+          "不可",
+          "既定 0",
+          ""
+         ],
+         [
+          "LockedUntil",
+          "DATETIME2",
+          "可",
+          "",
+          ""
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_Client(利用者)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "ClientId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "ClientCode",
+          "NVARCHAR(10)",
+          "不可",
+          "一意",
+          "利用者コード"
+         ],
+         [
+          "Name",
+          "NVARCHAR(50)",
+          "不可",
+          "",
+          "氏名"
+         ],
+         [
+          "Kana",
+          "NVARCHAR(50)",
+          "可",
+          "",
+          "フリガナ"
+         ],
+         [
+          "BirthDate",
+          "DATE",
+          "不可",
+          "",
+          "生年月日"
+         ],
+         [
+          "Gender",
+          "NVARCHAR(2)",
+          "不可",
+          "",
+          "性別"
+         ],
+         [
+          "Address",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "住所"
+         ],
+         [
+          "Phone",
+          "NVARCHAR(20)",
+          "可",
+          "",
+          "電話番号"
+         ],
+         [
+          "InsurerNo",
+          "CHAR(6)",
+          "不可",
+          "",
+          "保険者番号"
+         ],
+         [
+          "InsuredNo",
+          "CHAR(10)",
+          "不可",
+          "",
+          "被保険者番号"
+         ],
+         [
+          "CareLevel",
+          "NVARCHAR(10)",
+          "不可",
+          "FK→M_CareLevel",
+          "要介護状態区分"
+         ],
+         [
+          "CertStart",
+          "DATE",
+          "不可",
+          "",
+          "認定有効期間 開始"
+         ],
+         [
+          "CertEnd",
+          "DATE",
+          "不可",
+          "",
+          "認定有効期間 終了"
+         ],
+         [
+          "CopayRate",
+          "INT",
+          "不可",
+          "既定 1",
+          "利用者負担割合 1/2/3 割"
+         ],
+         [
+          "CopayCertEnd",
+          "DATE",
+          "可",
+          "",
+          "負担割合証 有効期限。負担割合証の有効期限(毎年7/31)"
+         ],
+         [
+          "CareManagerOffice",
+          "NVARCHAR(100)",
+          "可",
+          "",
+          "居宅介護支援事業所。担当居宅介護支援事業所"
+         ],
+         [
+          "CareManagerName",
+          "NVARCHAR(50)",
+          "可",
+          "",
+          "担当介護支援専門員"
+         ],
+         [
+          "EmergencyContact",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "緊急連絡先"
+         ],
+         [
+          "Status",
+          "NVARCHAR(10)",
+          "不可",
+          "既定 '利用中'",
+          "状態。利用中 / 入院中 / 休止 / 終了"
+         ],
+         [
+          "StartDate",
+          "DATE",
+          "不可",
+          "",
+          "利用開始日"
+         ],
+         [
+          "EndDate",
+          "DATE",
+          "可",
+          "",
+          "利用終了日"
+         ],
+         [
+          "Notes",
+          "NVARCHAR(1000)",
+          "可",
+          "",
+          "備考(既往歴・留意事項)"
+         ],
+         [
+          "(制約)",
+          "",
+          "",
+          "",
+          "UQ_T_Client_Insured UNIQUE (InsurerNo, InsuredNo)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_Contract(契約・重要事項説明)",
+     "blocks": [
+      {
+       "p": "契約・重要事項説明・個人情報利用同意"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "ContractId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "ClientId",
+          "INT",
+          "不可",
+          "FK→T_Client",
+          "利用者"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "事業所"
+         ],
+         [
+          "ImportantExplainedOn",
+          "DATE",
+          "不可",
+          "",
+          "重要事項説明日"
+         ],
+         [
+          "ContractDate",
+          "DATE",
+          "不可",
+          "",
+          "契約日。契約(同意)日"
+         ],
+         [
+          "SignedBy",
+          "NVARCHAR(50)",
+          "不可",
+          "",
+          "署名者(本人/代理人)"
+         ],
+         [
+          "Relation",
+          "NVARCHAR(20)",
+          "可",
+          "",
+          "続柄(代理人の場合)。代理人の続柄"
+         ],
+         [
+          "PrivacyConsent",
+          "BIT",
+          "不可",
+          "既定 0",
+          "個人情報の使用に同意。個人情報使用同意(サービス担当者会議等)"
+         ],
+         [
+          "EndDate",
+          "DATE",
+          "可",
+          "",
+          "契約終了日"
+         ],
+         [
+          "EndReason",
+          "NVARCHAR(200)",
+          "可",
+          "",
+          "終了理由"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_CarePlan(ケアプラン・個別サービス計画)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "PlanId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "ClientId",
+          "INT",
+          "不可",
+          "FK→T_Client",
+          "利用者"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "事業所"
+         ],
+         [
+          "PlanType",
+          "NVARCHAR(30)",
+          "不可",
+          "",
+          "計画種別。居宅サービス計画 / 施設サービス計画 / 訪問介護計画 / 通所介護計画 / 認知症対応型共同生活介護計画"
+         ],
+         [
+          "StaffId",
+          "INT",
+          "可",
+          "FK→M_Staff",
+          "作成者"
+         ],
+         [
+          "CreatedOn",
+          "DATE",
+          "不可",
+          "",
+          "作成日"
+         ],
+         [
+          "PeriodStart",
+          "DATE",
+          "不可",
+          "",
+          "計画期間 開始"
+         ],
+         [
+          "PeriodEnd",
+          "DATE",
+          "不可",
+          "",
+          "計画期間 終了"
+         ],
+         [
+          "Needs",
+          "NVARCHAR(1000)",
+          "可",
+          "",
+          "生活全般の解決すべき課題(ニーズ)。課題(ニーズ)"
+         ],
+         [
+          "LongTermGoal",
+          "NVARCHAR(500)",
+          "可",
+          "",
+          "長期目標"
+         ],
+         [
+          "ShortTermGoal",
+          "NVARCHAR(500)",
+          "可",
+          "",
+          "短期目標"
+         ],
+         [
+          "ServiceContent",
+          "NVARCHAR(1000)",
+          "可",
+          "",
+          "サービス内容"
+         ],
+         [
+          "MeetingOn",
+          "DATE",
+          "可",
+          "",
+          "サービス担当者会議"
+         ],
+         [
+          "ExplainedOn",
+          "DATE",
+          "可",
+          "",
+          "利用者・家族への説明日。利用者・家族への説明"
+         ],
+         [
+          "ConsentOn",
+          "DATE",
+          "可",
+          "",
+          "同意日。同意"
+         ],
+         [
+          "DeliveredOn",
+          "DATE",
+          "可",
+          "",
+          "交付日。交付"
+         ],
+         [
+          "Status",
+          "NVARCHAR(10)",
+          "不可",
+          "既定 '原案'",
+          "状態。原案 / 確定 / 終了"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_Monitoring(モニタリング)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "MonitoringId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "ClientId",
+          "INT",
+          "不可",
+          "FK→T_Client",
+          "利用者"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "事業所"
+         ],
+         [
+          "PlanId",
+          "INT",
+          "可",
+          "FK→T_CarePlan",
+          "対象計画"
+         ],
+         [
+          "StaffId",
+          "INT",
+          "可",
+          "FK→M_Staff",
+          "担当者"
+         ],
+         [
+          "MonitoredOn",
+          "DATE",
+          "不可",
+          "",
+          "実施日"
+         ],
+         [
+          "Method",
+          "NVARCHAR(10)",
+          "不可",
+          "",
+          "方法。居宅訪問 / テレビ電話 / 事業所内"
+         ],
+         [
+          "GoalStatus",
+          "NVARCHAR(500)",
+          "可",
+          "",
+          "目標の達成状況"
+         ],
+         [
+          "Content",
+          "NVARCHAR(1000)",
+          "可",
+          "",
+          "内容"
+         ],
+         [
+          "NeedsReview",
+          "BIT",
+          "不可",
+          "既定 0",
+          "計画の見直しが必要。計画見直しが必要"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_ServiceRecord(サービス提供記録)",
+     "blocks": [
+      {
+       "p": "サービス提供記録(実績)。請求計算の元データ"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "RecordId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "ClientId",
+          "INT",
+          "不可",
+          "FK→T_Client",
+          "利用者"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "事業所"
+         ],
+         [
+          "ServiceDate",
+          "DATE",
+          "不可",
+          "",
+          "提供日"
+         ],
+         [
+          "StartTime",
+          "TIME(0)",
+          "可",
+          "",
+          "開始時刻"
+         ],
+         [
+          "EndTime",
+          "TIME(0)",
+          "可",
+          "",
+          "終了時刻"
+         ],
+         [
+          "ServiceCodeId",
+          "INT",
+          "不可",
+          "FK→M_ServiceCode",
+          "サービスコード"
+         ],
+         [
+          "Quantity",
+          "INT",
+          "不可",
+          "既定 1",
+          "回数/日数"
+         ],
+         [
+          "StaffId",
+          "INT",
+          "可",
+          "FK→M_Staff",
+          "担当職員"
+         ],
+         [
+          "Temperature",
+          "DECIMAL(4,1)",
+          "可",
+          "",
+          "体温"
+         ],
+         [
+          "BpHigh",
+          "INT",
+          "可",
+          "",
+          "血圧(上)"
+         ],
+         [
+          "BpLow",
+          "INT",
+          "可",
+          "",
+          "血圧(下)"
+         ],
+         [
+          "Content",
+          "NVARCHAR(1000)",
+          "可",
+          "",
+          "提供内容・利用者の心身の状況"
+         ],
+         [
+          "CreatedAt",
+          "DATETIME2",
+          "不可",
+          "既定 SYSDATETIME()",
+          ""
+         ],
+         [
+          "CreatedBy",
+          "NVARCHAR(30)",
+          "可",
+          "",
+          ""
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_Billing(月次請求結果)",
+     "blocks": [
+      {
+       "p": "月次の請求計算結果(事業所×利用者)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "BillingId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "ServiceMonth",
+          "CHAR(6)",
+          "不可",
+          "",
+          "yyyyMM サービス提供月"
+         ],
+         [
+          "ClientId",
+          "INT",
+          "不可",
+          "FK→T_Client",
+          ""
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          ""
+         ],
+         [
+          "BaseUnits",
+          "INT",
+          "不可",
+          "",
+          "基本+加算(限度額対象)の単位"
+         ],
+         [
+          "OverLimitUnits",
+          "INT",
+          "不可",
+          "",
+          "区分支給限度基準額を超えた単位(全額自己負担)"
+         ],
+         [
+          "TreatmentUnits",
+          "INT",
+          "不可",
+          "",
+          "処遇改善加算(限度額管理の対象外)"
+         ],
+         [
+          "InsuredUnits",
+          "INT",
+          "不可",
+          "",
+          "保険対象単位数"
+         ],
+         [
+          "UnitPrice",
+          "DECIMAL(6,2)",
+          "不可",
+          "",
+          ""
+         ],
+         [
+          "TotalCost",
+          "INT",
+          "不可",
+          "",
+          "費用総額(保険対象分)"
+         ],
+         [
+          "InsuranceClaim",
+          "INT",
+          "不可",
+          "",
+          "保険請求額(国保連)"
+         ],
+         [
+          "Copay",
+          "INT",
+          "不可",
+          "",
+          "利用者負担(1〜3割)"
+         ],
+         [
+          "OverLimitCharge",
+          "INT",
+          "不可",
+          "",
+          "限度超過分の利用者負担(10割)"
+         ],
+         [
+          "Status",
+          "NVARCHAR(10)",
+          "不可",
+          "既定 '計算済'",
+          "計算済 / 確定 / 請求済"
+         ],
+         [
+          "CalculatedAt",
+          "DATETIME2",
+          "不可",
+          "既定 SYSDATETIME()",
+          ""
+         ],
+         [
+          "(制約)",
+          "",
+          "",
+          "",
+          "UQ_T_Billing UNIQUE (ServiceMonth, ClientId, OfficeId)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_Incident(事故・ヒヤリハット・虐待疑い)",
+     "blocks": [
+      {
+       "p": "事故・ヒヤリハット・虐待疑い"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "IncidentId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "事業所"
+         ],
+         [
+          "ClientId",
+          "INT",
+          "可",
+          "FK→T_Client",
+          "利用者"
+         ],
+         [
+          "Kind",
+          "NVARCHAR(10)",
+          "不可",
+          "",
+          "区分。事故 / ヒヤリハット / 虐待疑い / 感染症"
+         ],
+         [
+          "Category",
+          "NVARCHAR(20)",
+          "不可",
+          "",
+          "種類。転倒 / 転落 / 誤嚥・窒息 / 誤薬 / 異食 / 離設 / 不明外傷 / その他"
+         ],
+         [
+          "OccurredAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "発生日時"
+         ],
+         [
+          "Place",
+          "NVARCHAR(100)",
+          "可",
+          "",
+          "発生場所"
+         ],
+         [
+          "Severity",
+          "NVARCHAR(10)",
+          "不可",
+          "",
+          "程度。なし / 軽度 / 受診 / 入院 / 死亡"
+         ],
+         [
+          "Description",
+          "NVARCHAR(2000)",
+          "不可",
+          "",
+          "発生状況"
+         ],
+         [
+          "ImmediateAction",
+          "NVARCHAR(1000)",
+          "可",
+          "",
+          "対応・処置"
+         ],
+         [
+          "FamilyNotifiedAt",
+          "DATETIME2",
+          "可",
+          "",
+          "家族への連絡日時"
+         ],
+         [
+          "MunicipalityRequired",
+          "BIT",
+          "不可",
+          "既定 0",
+          "市町村報告対象"
+         ],
+         [
+          "FirstReportOn",
+          "DATE",
+          "可",
+          "",
+          "市町村への第一報。第一報"
+         ],
+         [
+          "FinalReportOn",
+          "DATE",
+          "可",
+          "",
+          "最終報告"
+         ],
+         [
+          "Cause",
+          "NVARCHAR(1000)",
+          "可",
+          "",
+          "原因分析"
+         ],
+         [
+          "Prevention",
+          "NVARCHAR(1000)",
+          "可",
+          "",
+          "再発防止策"
+         ],
+         [
+          "ReportedBy",
+          "INT",
+          "可",
+          "FK→M_Staff",
+          "報告者"
+         ],
+         [
+          "Status",
+          "NVARCHAR(10)",
+          "不可",
+          "既定 '対応中'",
+          "状態。対応中 / 完了"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_Complaint(苦情)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "ComplaintId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "事業所"
+         ],
+         [
+          "ClientId",
+          "INT",
+          "可",
+          "FK→T_Client",
+          "利用者"
+         ],
+         [
+          "ReceivedOn",
+          "DATE",
+          "不可",
+          "",
+          "受付日"
+         ],
+         [
+          "Channel",
+          "NVARCHAR(20)",
+          "不可",
+          "",
+          "申出元。本人 / 家族 / 市町村 / 国保連 / その他"
+         ],
+         [
+          "Content",
+          "NVARCHAR(2000)",
+          "不可",
+          "",
+          "苦情の内容"
+         ],
+         [
+          "Response",
+          "NVARCHAR(2000)",
+          "可",
+          "",
+          "対応内容"
+         ],
+         [
+          "ResolvedOn",
+          "DATE",
+          "可",
+          "",
+          "解決日"
+         ],
+         [
+          "StaffId",
+          "INT",
+          "可",
+          "FK→M_Staff",
+          "対応者"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_Restraint(身体的拘束等の記録)",
+     "blocks": [
+      {
+       "p": "身体的拘束等の記録(三要件と説明)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "RestraintId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "ClientId",
+          "INT",
+          "不可",
+          "FK→T_Client",
+          "利用者"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "事業所"
+         ],
+         [
+          "Method",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "態様"
+         ],
+         [
+          "StartAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "開始日時"
+         ],
+         [
+          "EndAt",
+          "DATETIME2",
+          "可",
+          "",
+          "解除日時"
+         ],
+         [
+          "PlannedEndAt",
+          "DATETIME2",
+          "不可",
+          "",
+          "解除予定日時。一時性:解除予定"
+         ],
+         [
+          "Urgency",
+          "BIT",
+          "不可",
+          "",
+          "切迫性:本人または他の利用者の生命・身体が危険にさらされる可能性が著しく高い。切迫性"
+         ],
+         [
+          "NonAlternative",
+          "BIT",
+          "不可",
+          "",
+          "非代替性:身体的拘束等以外に代替する介護方法がない。非代替性"
+         ],
+         [
+          "Temporary",
+          "BIT",
+          "不可",
+          "",
+          "一時性:身体的拘束等が一時的なものである。一時性"
+         ],
+         [
+          "Reason",
+          "NVARCHAR(1000)",
+          "不可",
+          "",
+          "緊急やむを得ない理由"
+         ],
+         [
+          "MentalPhysical",
+          "NVARCHAR(1000)",
+          "可",
+          "",
+          "その際の心身の状況"
+         ],
+         [
+          "DecidedBy",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "判断した体制(個人判断でないこと)"
+         ],
+         [
+          "FamilyExplainedOn",
+          "DATE",
+          "可",
+          "",
+          "本人・家族への説明日"
+         ],
+         [
+          "NextReviewOn",
+          "DATE",
+          "不可",
+          "",
+          "次回の再検討日"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_Committee(委員会の開催記録)",
+     "blocks": [
+      {
+       "p": "委員会の開催記録"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "CommitteeId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "事業所"
+         ],
+         [
+          "Subject",
+          "NVARCHAR(50)",
+          "不可",
+          "",
+          "委員会。虐待防止 / 身体拘束適正化 / 感染対策 / 事故防止 / 生産性向上"
+         ],
+         [
+          "HeldOn",
+          "DATE",
+          "不可",
+          "",
+          "開催日"
+         ],
+         [
+          "Online",
+          "BIT",
+          "不可",
+          "既定 0",
+          "テレビ電話装置等で開催"
+         ],
+         [
+          "Attendees",
+          "NVARCHAR(500)",
+          "可",
+          "",
+          "出席者"
+         ],
+         [
+          "Minutes",
+          "NVARCHAR(2000)",
+          "可",
+          "",
+          "議事・結論"
+         ],
+         [
+          "SharedOn",
+          "DATE",
+          "可",
+          "",
+          "従業者への周知日。結果の従業者への周知"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_Training(研修・訓練の実施記録)",
+     "blocks": [
+      {
+       "p": "研修・訓練の実施記録"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "TrainingId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "事業所"
+         ],
+         [
+          "Kind",
+          "NVARCHAR(10)",
+          "不可",
+          "",
+          "区分。研修 / 訓練"
+         ],
+         [
+          "Subject",
+          "NVARCHAR(50)",
+          "不可",
+          "",
+          "テーマ。虐待防止 / 身体拘束適正化 / 感染症 / BCP / ハラスメント / 認知症ケア / その他"
+         ],
+         [
+          "HeldOn",
+          "DATE",
+          "不可",
+          "",
+          "実施日"
+         ],
+         [
+          "Title",
+          "NVARCHAR(200)",
+          "不可",
+          "",
+          "名称"
+         ],
+         [
+          "Participants",
+          "INT",
+          "不可",
+          "既定 0",
+          "参加人数"
+         ],
+         [
+          "Content",
+          "NVARCHAR(2000)",
+          "可",
+          "",
+          "内容"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_Guideline(指針・計画の整備)",
+     "blocks": [
+      {
+       "p": "指針・計画の整備状況"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "GuidelineId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "事業所"
+         ],
+         [
+          "Subject",
+          "NVARCHAR(50)",
+          "不可",
+          "",
+          "指針・計画。虐待防止 / 身体拘束適正化 / 感染対策 / BCP(感染症) / BCP(自然災害) / ハラスメント"
+         ],
+         [
+          "EstablishedOn",
+          "DATE",
+          "不可",
+          "",
+          "策定日"
+         ],
+         [
+          "ReviewedOn",
+          "DATE",
+          "可",
+          "",
+          "最終見直し日"
+         ],
+         [
+          "Responsible",
+          "NVARCHAR(50)",
+          "可",
+          "",
+          "担当者"
+         ],
+         [
+          "Notes",
+          "NVARCHAR(500)",
+          "可",
+          "",
+          "備考"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_Shift(勤務実績)",
+     "blocks": [
+      {
+       "p": "勤務実績(常勤換算の計算元)"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "ShiftId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "StaffId",
+          "INT",
+          "不可",
+          "FK→M_Staff",
+          "職員"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "事業所"
+         ],
+         [
+          "WorkDate",
+          "DATE",
+          "不可",
+          "",
+          "勤務日"
+         ],
+         [
+          "JobRole",
+          "NVARCHAR(30)",
+          "不可",
+          "",
+          "従事職種。兼務の場合はその日の従事職種"
+         ],
+         [
+          "Hours",
+          "DECIMAL(4,2)",
+          "不可",
+          "",
+          "勤務時間"
+         ],
+         [
+          "(制約)",
+          "",
+          "",
+          "",
+          "UQ_T_Shift UNIQUE (StaffId, OfficeId, WorkDate, JobRole)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_LifeSubmission(LIFEデータ提出)",
+     "blocks": [
+      {
+       "p": "LIFE(科学的介護情報システム)へのデータ提出"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "SubmissionId",
+          "INT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "ClientId",
+          "INT",
+          "不可",
+          "FK→T_Client",
+          "利用者"
+         ],
+         [
+          "OfficeId",
+          "INT",
+          "不可",
+          "FK→M_Office",
+          "事業所"
+         ],
+         [
+          "AssessedOn",
+          "DATE",
+          "不可",
+          "",
+          "評価日"
+         ],
+         [
+          "SubmittedOn",
+          "DATE",
+          "不可",
+          "",
+          "提出日"
+         ],
+         [
+          "AddOnName",
+          "NVARCHAR(50)",
+          "不可",
+          "",
+          "加算。科学的介護推進体制加算 等"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "T_AuditLog(操作ログ)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー・既定",
+         "項目名・説明"
+        ],
+        "widths": [
+         "34mm",
+         "30mm",
+         "13mm",
+         "32mm",
+         ""
+        ],
+        "rows": [
+         [
+          "LogId",
+          "BIGINT IDENTITY",
+          "不可",
+          "PK",
+          "主キー(自動採番)"
+         ],
+         [
+          "LoggedAt",
+          "DATETIME2",
+          "不可",
+          "既定 SYSDATETIME()",
+          ""
+         ],
+         [
+          "LoginId",
+          "NVARCHAR(30)",
+          "不可",
+          "",
+          ""
+         ],
+         [
+          "Action",
+          "NVARCHAR(20)",
+          "不可",
+          "",
+          "ログイン / 閲覧 / 登録 / 更新 / 削除 / 出力 / 計算"
+         ],
+         [
+          "Target",
+          "NVARCHAR(50)",
+          "不可",
+          "",
+          ""
+         ],
+         [
+          "TargetKey",
+          "NVARCHAR(50)",
+          "可",
+          "",
+          ""
+         ],
+         [
+          "Detail",
+          "NVARCHAR(1000)",
+          "可",
+          "",
+          ""
+         ],
+         [
+          "Machine",
+          "NVARCHAR(100)",
+          "可",
+          "",
+          ""
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "索引・トリガー・関連",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "種類",
+         "名前",
+         "定義"
+        ],
+        "widths": [
+         "22mm",
+         "46mm",
+         ""
+        ],
+        "rows": [
+         [
+          "索引(一意・フィルター)",
+          "UX_M_Staff_LoginId",
+          "M_Staff(LoginId) WHERE LoginId IS NOT NULL"
+         ],
+         [
+          "索引",
+          "IX_T_ServiceRecord_Month",
+          "T_ServiceRecord(ServiceDate, ClientId)"
+         ],
+         [
+          "索引",
+          "IX_T_AuditLog_At",
+          "T_AuditLog(LoggedAt)"
+         ],
+         [
+          "トリガー",
+          "TR_T_AuditLog_ReadOnly",
+          "T_AuditLog の INSTEAD OF UPDATE, DELETE で「操作ログは変更・削除できません。」を RAISERROR"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "外部キー(主な関連)"
+      },
+      {
+       "table": {
+        "head": [
+         "子テーブル.列",
+         "親テーブル"
+        ],
+        "widths": [
+         "70mm",
+         ""
+        ],
+        "rows": [
+         [
+          "M_TreatmentRate.ServiceTypeCode",
+          "M_ServiceType"
+         ],
+         [
+          "M_ServiceCode.ServiceTypeCode",
+          "M_ServiceType"
+         ],
+         [
+          "M_Office.ServiceTypeCode",
+          "M_ServiceType"
+         ],
+         [
+          "M_StaffingRule.ServiceTypeCode",
+          "M_ServiceType"
+         ],
+         [
+          "M_Staff.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_Client.CareLevel",
+          "M_CareLevel"
+         ],
+         [
+          "T_Contract.ClientId",
+          "T_Client"
+         ],
+         [
+          "T_Contract.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_CarePlan.ClientId",
+          "T_Client"
+         ],
+         [
+          "T_CarePlan.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_CarePlan.StaffId",
+          "M_Staff"
+         ],
+         [
+          "T_Monitoring.ClientId",
+          "T_Client"
+         ],
+         [
+          "T_Monitoring.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_Monitoring.PlanId",
+          "T_CarePlan"
+         ],
+         [
+          "T_Monitoring.StaffId",
+          "M_Staff"
+         ],
+         [
+          "T_ServiceRecord.ClientId",
+          "T_Client"
+         ],
+         [
+          "T_ServiceRecord.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_ServiceRecord.ServiceCodeId",
+          "M_ServiceCode"
+         ],
+         [
+          "T_ServiceRecord.StaffId",
+          "M_Staff"
+         ],
+         [
+          "T_Billing.ClientId",
+          "T_Client"
+         ],
+         [
+          "T_Billing.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_Incident.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_Incident.ClientId",
+          "T_Client"
+         ],
+         [
+          "T_Incident.ReportedBy",
+          "M_Staff"
+         ],
+         [
+          "T_Complaint.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_Complaint.ClientId",
+          "T_Client"
+         ],
+         [
+          "T_Complaint.StaffId",
+          "M_Staff"
+         ],
+         [
+          "T_Restraint.ClientId",
+          "T_Client"
+         ],
+         [
+          "T_Restraint.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_Committee.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_Training.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_Guideline.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_Shift.StaffId",
+          "M_Staff"
+         ],
+         [
+          "T_Shift.OfficeId",
+          "M_Office"
+         ],
+         [
+          "T_LifeSubmission.ClientId",
+          "T_Client"
+         ],
+         [
+          "T_LifeSubmission.OfficeId",
+          "M_Office"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "事業所(M_Office)と利用者(T_Client)を中心に、計画・記録・リスク管理・運営基準の各テーブルが参照する。T_Billing は(ServiceMonth, ClientId, OfficeId)で一意。ON DELETE の指定は無く、参照されている行は削除できない。"
+      }
+     ]
+    },
+    {
+     "title": "ファイル",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "形式",
+         "内容"
+        ],
+        "widths": [
+         "40mm",
+         "24mm",
+         ""
+        ],
+        "rows": [
+         [
+          "appsettings.json",
+          "JSON",
+          "実行フォルダー。ConnectionString(既定 Server=.\\SQLEXPRESS;Database=CareErpDb;Integrated Security=True;…)、ExportFolder(空なら export)。無い・壊れている場合は既定値で作り直す"
+         ],
+         [
+          "export/*.csv",
+          "CSV(UTF-8 BOM)",
+          "各画面の CSV 出力。1 行目は列名、値にカンマ・引用符・改行を含む場合は二重引用符で囲む"
+         ],
+         [
+          "--shots 出力",
+          "PNG / TXT",
+          "画面ごとの PNG と result.txt(画面ごとの OK/NG と件数)"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "外部インターフェース",
+   "sections": [
+    {
+     "title": "コマンドライン引数",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "引数",
+         "動作"
+        ],
+        "widths": [
+         "40mm",
+         ""
+        ],
+        "rows": [
+         [
+          "(なし)",
+          "通常起動(ログイン画面)"
+         ],
+         [
+          "--shots [フォルダー]",
+          "動作確認用。admin でログインして全画面と代表的な入力ダイアログを画面外に表示し PNG で保存して終了する。フォルダー省略時は実行フォルダーの shots。終了コード 0=成功、2=ログイン失敗、3=一部失敗。月次請求は請求計算を実行する(DB を更新する)ため、本番 DB では使わないこと"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "外部システム・サービス",
+     "blocks": [
+      {
+       "items": [
+        [
+         "SQL Server",
+         "Microsoft.Data.SqlClient で接続(Windows 認証、Encrypt=False、TrustServerCertificate=True が既定)。"
+        ],
+        [
+         "会計システム",
+         "会計連携 CSV(事業所別売上)。ファイル連携のみ。"
+        ],
+        [
+         "給与システム",
+         "給与連携 CSV(職員別勤務時間)。ファイル連携のみ。"
+        ],
+        [
+         "国保連",
+         "連携しない(伝送ソフト等で行う前提)。請求締切日のみ表示。"
+        ],
+        [
+         "Web(出典)",
+         "法令・基準の根拠一覧で行をダブルクリックしたとき、https で始まる出典 URL を既定ブラウザーで開く。"
+        ],
+        [
+         "エクスプローラー",
+         "CSV 出力後・ヘルプメニューから出力フォルダーを開く。"
+        ]
+       ],
+       "head": "接続先"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "処理仕様",
+   "sections": [
+    {
+     "title": "月次請求計算",
+     "blocks": [
+      {
+       "p": "BillingService.Calculate(yyyyMM) は、提供月の T_ServiceRecord を単位数表・事業所・サービス種類・地域区分単価・利用者・区分支給限度と結合して読み、利用者ごとに BillingCalculator.Calculate へ渡す。"
+      },
+      {
+       "code": "単位数        = M_ServiceCode.Units × T_ServiceRecord.Quantity\n限度超過単位  = max(0, Σ限度対象単位 − 限度単位)  … 提供日の新しい実績から順に割当て、事業所ごとに集計\n処遇改善単位  = round((事業所の実績単位 − 限度超過単位) × 加算率, 四捨五入)\n保険対象単位  = 実績単位 − 限度超過単位 + 処遇改善単位\n費用総額      = floor(保険対象単位 × 単価)\n保険請求額    = floor(費用総額 × (CopayApplies ? (10 − 負担割合)/10 : 1))\n利用者負担    = 費用総額 − 保険請求額\n限度超過負担  = floor(限度超過単位 × 単価)"
+      },
+      {
+       "ul": [
+        "1 トランザクションで、当月の状態「計算済」の行を削除してから INSERT する。状態が「計算済」以外(確定・請求済)の利用者×事業所はスキップして件数を返す。",
+        "負担割合が 1〜3 以外なら例外。",
+        "請求締切 = 提供月 1 日 + 1 か月 + 9 日(翌月 10 日、暦日)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "処遇改善加算率の選択",
+     "blocks": [
+      {
+       "p": "TreatmentRates.Find は、サービス種類が一致し適用開始月がサービス提供月以前の率のうち、届出区分 → 区分末尾のイ/ロを除いた区分 → 「一律」の順に探し、最新の適用開始月の率を使う(令和 8 年 5 月以前に「Ⅰロ」の事業所を計算すると「Ⅰ」の率)。届出区分「なし」は 0。IsCurrent は届出区分が当月時点の最新率表にあるかを判定し、ダッシュボードの警告に使う。"
+      }
+     ]
+    },
+    {
+     "title": "人員基準(常勤換算)",
+     "blocks": [
+      {
+       "code": "常勤換算 = floor(勤務延時間 ÷ (常勤の週所定時間 × 暦日数 ÷ 7) × 10) ÷ 10\n必要数   = max(最低人数, ceil(実利用者数 ÷ 利用者◯人に1人))\n員数     = 当月その職種で勤務実績のある職員の実人数\n職種一致 = 規則の職種を「+」で分割したいずれかに一致"
+      },
+      {
+       "p": "実利用者数は当月にその事業所で提供記録がある利用者の数。稼働中(IsActive=1)の事業所だけを判定する。"
+      }
+     ]
+    },
+    {
+     "title": "法令点検の判定",
+     "blocks": [
+      {
+       "p": "ComplianceService.Check は、要介護認定・負担割合証、計画、モニタリング、事故・虐待、身体的拘束、委員会・研修・訓練(M_ComplianceRule の間隔、最終実施が無ければ指定日起算)、指針、指定更新・処遇改善区分・資格・認知症基礎研修、LIFE、人員基準(前月)の順に判定し、区分(期限超過 → 要対応 → 注意)、期限の昇順で返す。判定日数は M_Setting(CertWarnDays・PlanWarnDays・IncidentFirstReportDays・DesignationWarnMonths・LifeIntervalMonths)から読み、値が無い・数値でない場合は既定値を使う。"
+      }
+     ]
+    },
+    {
+     "title": "記録の保存期限",
+     "blocks": [
+      {
+       "p": "契約終了日のある契約について、事業所の指定権者と同名の M_RetentionRule(無ければ「(既定)」)の年数・起算日で保存期限 = 起算日 + 年数 を求め、今日より前のものを返す。起算日が「サービス提供日」のルールは、その契約の最後の提供日(無ければ契約終了日)を起算日とする。"
+      }
+     ]
+    },
+    {
+     "title": "被保険者区分・各種期限",
+     "blocks": [
+      {
+       "items": [
+        [
+         "被保険者区分",
+         "65 歳到達日(誕生日の前日)以降は第 1 号、40 歳到達日以降は第 2 号、それ未満は対象外(利用者登録でエラー)。"
+        ],
+        [
+         "指定有効期限",
+         "指定日 + 6 年 − 1 日。"
+        ],
+        [
+         "負担割合証の期限",
+         "8 月以降なら翌年 7/31、7 月以前ならその年の 7/31。"
+        ],
+        [
+         "認定有効期間",
+         "開始月から終了月までが 48 か月を超えるとエラー。"
+        ]
+       ],
+       "head": "規則"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "非機能",
+   "sections": [
+    {
+     "title": "セキュリティ",
+     "blocks": [
+      {
+       "items": [
+        [
+         "認証",
+         "ログイン ID とパスワード。5 回連続失敗で 15 分ロック(失敗回数は 0 に戻す)、退職日経過者は拒否。"
+        ],
+        [
+         "パスワード保存",
+         "PBKDF2(SHA-256、210,000 回、ソルト 16 バイト、32 バイト)を「反復回数.salt.hash」(Base64)で保存。照合は FixedTimeEquals。ポリシーは 8 文字以上・英字と数字を含む。"
+        ],
+        [
+         "権限",
+         "管理者 3 / 事業所長 2 / 職員・事務 1 の強さで判定(Roles.AtLeast)。画面ごとの EditRole 未満は閲覧のみ。"
+        ],
+        [
+         "個人情報",
+         "Sensitive の画面は一覧表示・1 件参照も操作ログに記録。事業所長未満は被保険者番号を下 4 桁以外伏字。監査ログの要約は先頭 3 項目のみ(メモ項目は除く)。"
+        ],
+        [
+         "改ざん防止",
+         "T_AuditLog はトリガーで更新・削除を拒否(追記のみ)。"
+        ],
+        [
+         "SQL インジェクション",
+         "Db クラスで常にパラメーター化。列名・テーブル名はコード定義の固定値。"
+        ],
+        [
+         "未実装",
+         "二要素認証(法令根拠一覧で「未実装」と明記)、通信の暗号化(接続文字列の既定は Encrypt=False)。"
+        ]
+       ],
+       "head": "観点"
+      }
+     ]
+    },
+    {
+     "title": "ログ・エラー処理",
+     "blocks": [
+      {
+       "ul": [
+        "操作ログ(T_AuditLog)にログイン ID・操作・対象・キー・内容(1000 文字まで)・端末名を記録する。書き込みに失敗しても業務処理は止めない。",
+        "画面の例外はメッセージボックス(エラー)で表示する。DB 接続できない起動時は「起動エラー」を表示して終了コード 1 で終える。",
+        "操作ログ画面は直近 5,000 件を表示する。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "性能・可用性",
+     "blocks": [
+      {
+       "ul": [
+        "SQL のコマンドタイムアウトは 120 秒。",
+        "SQL Server Express が新規 DB を AUTO_CLOSE ON で作ると起動が遅れるため、起動時に AUTO_CLOSE OFF にする。",
+        "サービス提供記録の一覧は直近 3 か月、勤務実績は直近 2 か月に絞って表示する。",
+        "単一 PC・単一 DB での利用を想定し、冗長化の仕組みは持たない。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "設定",
+   "sections": [
+    {
+     "title": "appsettings.json",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "キー",
+         "既定値",
+         "説明"
+        ],
+        "widths": [
+         "36mm",
+         "70mm",
+         ""
+        ],
+        "rows": [
+         [
+          "ConnectionString",
+          "Server=.\\SQLEXPRESS;Database=CareErpDb;Integrated Security=True;TrustServerCertificate=True;Encrypt=False;",
+          "SQL Server の接続文字列(Windows 認証。資格情報は含まない)"
+         ],
+         [
+          "ExportFolder",
+          "(空)",
+          "CSV の出力先。空なら実行フォルダーの export"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "DB 上の設定(M_Setting)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "キー",
+         "初期値",
+         "説明"
+        ],
+        "widths": [
+         "44mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "CertWarnDays",
+          "60",
+          "認定満了の警告日数"
+         ],
+         [
+          "PlanWarnDays",
+          "30",
+          "計画期間終了の警告日数"
+         ],
+         [
+          "IncidentFirstReportDays",
+          "5",
+          "事故の第一報の期限(日)"
+         ],
+         [
+          "DesignationWarnMonths",
+          "6",
+          "指定満了の警告月数"
+         ],
+         [
+          "LifeIntervalMonths",
+          "3",
+          "LIFE 提出間隔(月)"
+         ],
+         [
+          "CompanyName",
+          "サンプルケア株式会社",
+          "法人名(コード中で参照箇所は確認できない)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "制度マスタの初期値",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "マスタ",
+         "件数",
+         "内容"
+        ],
+        "widths": [
+         "40mm",
+         "14mm",
+         ""
+        ],
+        "rows": [
+         [
+          "サービス種類",
+          "10",
+          "11 訪問介護、13 訪問看護、15 通所介護、21 短期入所生活介護、32 認知症対応型共同生活介護、33 特定施設、43 居宅介護支援、51 介護福祉施設、73 小規模多機能、78 地域密着型通所介護"
+         ],
+         [
+          "処遇改善加算率",
+          "82",
+          "202406〜 Ⅰ〜Ⅳ、202606〜 Ⅰイ/Ⅰロ/Ⅱイ/Ⅱロ/Ⅲ/Ⅳ、訪問看護 1.8%・居宅介護支援 2.1%(一律)"
+         ],
+         [
+          "サービスコード",
+          "27",
+          "訪問介護 6、通所介護 6、居宅介護支援 5、介護福祉施設 5、認知症GH 5(抜粋)"
+         ],
+         [
+          "区分支給限度基準額",
+          "8",
+          "事業対象者・要支援1 5,032 〜 要介護5 36,217 単位"
+         ],
+         [
+          "地域区分単価",
+          "24",
+          "1〜7 級地・その他 × 人件費割合 70/55/45%(10.00〜11.40 円)"
+         ],
+         [
+          "人員基準",
+          "12",
+          "訪問介護・通所介護・居宅介護支援・介護福祉施設・認知症GH の主要職種(簡略版)"
+         ],
+         [
+          "運営基準ルール",
+          "23",
+          "虐待防止・身体拘束適正化・感染対策・BCP・事故防止・ハラスメントの委員会/研修/訓練/指針"
+         ],
+         [
+          "記録保存ルール",
+          "6",
+          "(既定)5 年、国基準 2 年、東京都 2 年(契約終了日)、横浜市 5 年、大阪市 5 年(サービス提供日)、川崎市 5 年"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "人員基準は M_StaffingRule が 0 件のときだけ投入し、ほかのマスタはキー単位で無い行だけを追加する。件数は撮影用 DB の一覧件数で確認した。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ビルド・配置・運用",
+   "sections": [
+    {
+     "title": "ビルドと起動",
+     "blocks": [
+      {
+       "ul": [
+        "CareErp.slnx を Visual Studio で開くか、dotnet build でビルドする(.NET 10 SDK)。",
+        "Release 発行物は publish フォルダー(リポジトリには含めない)。CareErp.App.exe と appsettings.json を同じフォルダーに置く。",
+        "初回起動で DB・スキーマ・制度マスタ・サンプルデータ・初期管理者を自動作成する。",
+        "メモリの記録では、デスクトップショートカット「高齢者ケア事業 基幹システム.lnk」が作成されている。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "運用・保守",
+     "blocks": [
+      {
+       "ul": [
+        "バックアップ: 本システムにバックアップ機能は無い。SQL Server のバックアップ(CareErpDb)で行う。",
+        "制度改正: 制度マスタを画面から更新する(報酬改定時は旧サービスコードを無効にして新コードを追加)。",
+        "スキーマ変更: 既存テーブルへの列追加は自動では行われないため、DB を作り直すか手動で ALTER する。",
+        "記録の廃棄: 「記録の保存期限」の一覧を参考に、個人情報として適切な方法で行う。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "テスト",
+   "sections": [
+    {
+     "title": "テストの構成",
+     "blocks": [
+      {
+       "p": "tests/CareErp.Tests(xUnit)に 30 メソッド・36 ケース(Theory の InlineData を含む)。DB を使うテストは CareErpDb_Test を毎回作り直して実行し、EnsureDatabase を 2 回流して冪等性も確かめる。実行は dotnet test。"
+      },
+      {
+       "table": {
+        "head": [
+         "クラス",
+         "件数",
+         "主な観点"
+        ],
+        "widths": [
+         "40mm",
+         "14mm",
+         ""
+        ],
+        "rows": [
+         [
+          "BillingCalculatorTests ほか(CalculatorTests.cs)",
+          "17 メソッド / 23 ケース",
+          "限度内の基本計算、処遇改善加算の四捨五入、限度超過の月末側割当て、限度額対象外サービス、負担割合ごとの給付率、範囲外例外、常勤換算の切捨て、必要数、職種の合算、事業所番号、第 1 号被保険者の到達日、指定有効期間、負担割合証期限、パスワードハッシュ、改定前のイ/ロ、居宅介護支援の適用月、旧区分判定"
+         ],
+         [
+          "DatabaseTests",
+          "13",
+          "制度マスタ投入、全画面の一覧 SQL 実行、入力項目と実テーブル列の一致、請求計算(限度超過・処遇改善・確定保護)、人員基準、ダッシュボード警告、保存期限抽出、利用者の入力チェック、身体拘束の三要件、提供記録の突合、事故の市町村報告と完了条件、操作ログの変更・削除不可、ログイン成功・失敗・ロック"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "画面は --shots による全画面の表示確認(本書作成時の実行結果: 30 画面すべて OK、入力ダイアログ 23 種中 22 種 OK、サービスコードの入力ダイアログのみ NG)。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "制約事項・既知の課題",
+   "sections": [
+    {
+     "title": "制約事項",
+     "blocks": [
+      {
+       "ul": [
+        "国保連への伝送、公費・社会福祉法人減免、サービスごとの端数処理を含む正式な請求は行わない(国保連伝送ソフトで最終確認する前提)。",
+        "人員基準は主要職種の簡略版で、通所介護の時間帯配置・夜勤配置は判定しない。",
+        "サービスコード・加算率は主要なものの抜粋で、正式コード表とは突合していない。",
+        "二要素認証は未実装。接続文字列は既定で暗号化なし。",
+        "保険者番号は検証番号を確認せず桁数のみ検査する。",
+        "スキーマ変更は既存 DB に自動反映されない。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "既知の課題(本書作成時に確認)",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "No",
+         "内容",
+         "影響"
+        ],
+        "widths": [
+         "10mm",
+         "",
+         "50mm"
+        ],
+        "rows": [
+         [
+          "1",
+          "制度マスタ「サービスコード(単位数表)」の入力ダイアログを開くと NoNullAllowedException(Column 'Value' does not allow nulls.)になる。任意項目「要介護度」の候補 SQL(SELECT CareLevel, CareLevel …)の 1 列目が NULL 不可の主キーで、「(なし)」行(値 NULL)を追加できないため。--shots の実行結果で確認。",
+          "新規はハンドルされない例外、編集はエラーメッセージとなり、サービスコードを画面から登録・編集できない"
+         ],
+         [
+          "2",
+          "システム設定の CompanyName は「帳票・CSV のヘッダーに使う」と説明されているが、コード中で読み出す箇所は確認できない。",
+          "設定しても出力に反映されない"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ソースファイル一覧",
+   "appendix": true,
+   "sections": [
+    {
+     "title": "ファイルと役割",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル(src/ 配下、tests は相対)",
+         "役割"
+        ],
+        "widths": [
+         "80mm",
+         ""
+        ],
+        "rows": [
+         [
+          "CareErp.Core/Data/AppSettings.cs",
+          "appsettings.json の読み書き、出力フォルダーの解決"
+         ],
+         [
+          "CareErp.Core/Data/Db.cs",
+          "ADO.NET ラッパー(パラメーター化、トランザクション)"
+         ],
+         [
+          "CareErp.Core/Data/DbInitializer.cs",
+          "DB 作成・AUTO_CLOSE OFF・スキーマ実行・制度マスタ/サンプル投入・初期管理者"
+         ],
+         [
+          "CareErp.Core/Data/RegulatoryData.cs",
+          "制度マスタの初期値"
+         ],
+         [
+          "CareErp.Core/Data/SampleData.cs",
+          "動作確認用サンプルデータ(架空)"
+         ],
+         [
+          "CareErp.Core/Data/Schema.sql",
+          "スキーマ(26 テーブル・索引・トリガー)"
+         ],
+         [
+          "CareErp.Core/Meta/EntityDef.cs",
+          "FieldDef / EntityDef / ValidationResult / Roles"
+         ],
+         [
+          "CareErp.Core/Meta/Entities.cs",
+          "25 画面の定義と提供記録の突合ルール"
+         ],
+         [
+          "CareErp.Core/Meta/EntityRepository.cs",
+          "汎用の一覧・読込・検査・保存・削除"
+         ],
+         [
+          "CareErp.Core/Services/AuthService.cs",
+          "ログイン・パスワード変更"
+         ],
+         [
+          "CareErp.Core/Services/AuditService.cs",
+          "操作ログ"
+         ],
+         [
+          "CareErp.Core/Services/BillingCalculator.cs",
+          "請求計算(純粋関数)"
+         ],
+         [
+          "CareErp.Core/Services/BillingService.cs",
+          "請求計算の DB 処理・CSV 用データ"
+         ],
+         [
+          "CareErp.Core/Services/ComplianceService.cs",
+          "法令点検・保存期限"
+         ],
+         [
+          "CareErp.Core/Services/StaffingCalculator.cs",
+          "常勤換算・必要数"
+         ],
+         [
+          "CareErp.Core/Services/StaffingService.cs",
+          "人員基準判定・給与連携"
+         ],
+         [
+          "CareErp.Core/Services/TreatmentRates.cs",
+          "処遇改善加算率の選択"
+         ],
+         [
+          "CareErp.Core/Services/Validators.cs",
+          "番号形式・期限計算"
+         ],
+         [
+          "CareErp.Core/Services/PasswordHasher.cs",
+          "PBKDF2"
+         ],
+         [
+          "CareErp.Core/Services/Session.cs",
+          "ログイン中の利用者"
+         ],
+         [
+          "CareErp.App/Program.cs",
+          "エントリポイント(--shots 判定、ログインループ)"
+         ],
+         [
+          "CareErp.App/AppServices.cs",
+          "サービスの組み立て・権限判定"
+         ],
+         [
+          "CareErp.App/Ui.cs",
+          "共通の見た目・グリッド・CSV 出力・伏字"
+         ],
+         [
+          "CareErp.App/ScreenShots.cs",
+          "撮影モード"
+         ],
+         [
+          "CareErp.App/Forms/LoginForm.cs",
+          "ログイン画面・パスワードダイアログ"
+         ],
+         [
+          "CareErp.App/Forms/MainForm.cs",
+          "メイン画面"
+         ],
+         [
+          "CareErp.App/Forms/EntityListView.cs",
+          "汎用一覧画面"
+         ],
+         [
+          "CareErp.App/Forms/EditDialog.cs",
+          "汎用入力ダイアログ"
+         ],
+         [
+          "CareErp.App/Forms/Views.cs",
+          "ダッシュボード・月次請求・人員基準・保存期限・法令根拠の各画面"
+         ],
+         [
+          "tests/CareErp.Tests/CalculatorTests.cs",
+          "計算・形式の単体テスト"
+         ],
+         [
+          "tests/CareErp.Tests/DatabaseTests.cs",
+          "DB を使う結合テスト"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
